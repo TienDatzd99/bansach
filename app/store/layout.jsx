@@ -1,4 +1,4 @@
-import StoreLayout from "@/components/store/StoreLayout";
+import { redirect } from "next/navigation";
 
 export const metadata = {
     title: "GoCart. - Store Dashboard",
@@ -6,12 +6,6 @@ export const metadata = {
 };
 
 export default function RootAdminLayout({ children }) {
-
-    return (
-        <>
-            <StoreLayout>
-                {children}
-            </StoreLayout>
-        </>
-    );
+    void children;
+    redirect('/admin');
 }

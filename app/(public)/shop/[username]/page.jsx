@@ -5,7 +5,8 @@ import { useEffect, useState } from "react"
 import { MailIcon, MapPinIcon } from "lucide-react"
 import Loading from "@/components/Loading"
 import Image from "next/image"
-import { dummyStoreData, productDummyData } from "@/assets/assets"
+import { getPublicShopBooksByUserId, getPublicShopByUserId } from "@/lib/api/shop"
+import toast from "react-hot-toast"
 
 export default function StoreShop() {
 
@@ -15,14 +16,29 @@ export default function StoreShop() {
     const [loading, setLoading] = useState(true)
 
     const fetchStoreData = async () => {
-        setStoreInfo(dummyStoreData)
-        setProducts(productDummyData)
-        setLoading(false)
+        if (!username) return
+
+        setLoading(true)
+        try {
+            const [shop, books] = await Promise.all([
+                getPublicShopByUserId(username),
+                getPublicShopBooksByUserId(username, { page: 1, limit: 24 }),
+            ])
+
+            setStoreInfo(shop)
+            setProducts(books.data || [])
+        } catch (error) {
+            toast.error(error.message || "Failed to fetch store data")
+            setStoreInfo(null)
+            setProducts([])
+        } finally {
+            setLoading(false)
+        }
     }
 
     useEffect(() => {
         fetchStoreData()
-    }, [])
+    }, [username])
 
     return !loading ? (
         <div className="min-h-[70vh] mx-6">

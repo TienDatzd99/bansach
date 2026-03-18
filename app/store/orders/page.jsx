@@ -1,7 +1,8 @@
 'use client'
 import { useEffect, useState } from "react"
 import Loading from "@/components/Loading"
-import { orderDummyData } from "@/assets/assets"
+import { getManageableOrders, updateOrderStatusForManagement } from "@/lib/api/order"
+import toast from "react-hot-toast"
 
 export default function StoreOrders() {
     const [orders, setOrders] = useState([])
@@ -11,12 +12,31 @@ export default function StoreOrders() {
 
 
     const fetchOrders = async () => {
-       setOrders(orderDummyData)
-       setLoading(false)
+        try {
+            const response = await getManageableOrders()
+            setOrders(response)
+        } catch (error) {
+            toast.error(error.message || "Failed to fetch orders")
+            setOrders([])
+        } finally {
+            setLoading(false)
+        }
     }
 
     const updateOrderStatus = async (orderId, status) => {
-        // Logic to update the status of an order
+        await updateOrderStatusForManagement(orderId, status)
+
+        setOrders((prev) =>
+            prev.map((order) =>
+                order.id === orderId ? { ...order, status } : order
+            )
+        )
+
+        if (selectedOrder?.id === orderId) {
+            setSelectedOrder((prev) => ({ ...prev, status }))
+        }
+
+        return true
 
 
     }
@@ -77,7 +97,7 @@ export default function StoreOrders() {
                                     <td className="px-4 py-3" onClick={(e) => { e.stopPropagation() }}>
                                         <select
                                             value={order.status}
-                                            onChange={e => updateOrderStatus(order.id, e.target.value)}
+                                            onChange={e => toast.promise(updateOrderStatus(order.id, e.target.value), { loading: 'Updating status...', success: 'Status updated', error: (err) => err.message || 'Failed to update status' })}
                                             className="border-gray-300 rounded-md text-sm focus:ring focus:ring-blue-200"
                                         >
                                             <option value="ORDER_PLACED">ORDER_PLACED</option>

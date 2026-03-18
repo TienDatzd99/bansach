@@ -2,17 +2,19 @@
 import Counter from "@/components/Counter";
 import OrderSummary from "@/components/OrderSummary";
 import PageTitle from "@/components/PageTitle";
-import { deleteItemFromCart } from "@/lib/features/cart/cartSlice";
+import { setCartState } from "@/lib/features/cart/cartSlice";
+import { getMyCart, mapCartPayloadToState, removeCartItem } from "@/lib/api/cart";
 import { Trash2Icon } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
+import toast from "react-hot-toast";
 
 export default function Cart() {
 
     const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || '$';
     
-    const { cartItems } = useSelector(state => state.cart);
+    const { cartItems, cartItemIds } = useSelector(state => state.cart);
     const products = useSelector(state => state.product.list);
 
     const dispatch = useDispatch();
@@ -36,8 +38,17 @@ export default function Cart() {
         setCartArray(cartArray);
     }
 
-    const handleDeleteItemFromCart = (productId) => {
-        dispatch(deleteItemFromCart({ productId }))
+    const handleDeleteItemFromCart = async (productId) => {
+        const cartItemId = cartItemIds[productId]
+        if (!cartItemId) {
+            throw new Error("Unable to find cart item id")
+        }
+
+        await removeCartItem(cartItemId)
+        const payload = await getMyCart()
+        dispatch(setCartState(mapCartPayloadToState(payload)))
+
+        return true
     }
 
     useEffect(() => {
@@ -79,11 +90,15 @@ export default function Cart() {
                                             </div>
                                         </td>
                                         <td className="text-center">
-                                            <Counter productId={item.id} />
+                                            <Counter
+                                                productId={item.id}
+                                                maxQuantity={Number(item?.stock ?? item?.stock_quantity ?? 0)}
+                                                sellerUserId={item?.store?.userId ?? item?.seller_user_id ?? null}
+                                            />
                                         </td>
                                         <td className="text-center">{currency}{(item.price * item.quantity).toLocaleString()}</td>
                                         <td className="text-center max-md:hidden">
-                                            <button onClick={() => handleDeleteItemFromCart(item.id)} className=" text-red-500 hover:bg-red-50 p-2.5 rounded-full active:scale-95 transition-all">
+                                            <button onClick={() => toast.promise(handleDeleteItemFromCart(item.id), { loading: 'Removing item...', error: (err) => err.message || 'Failed to remove item' })} className=" text-red-500 hover:bg-red-50 p-2.5 rounded-full active:scale-95 transition-all">
                                                 <Trash2Icon size={18} />
                                             </button>
                                         </td>

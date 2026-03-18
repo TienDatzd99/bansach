@@ -1,10 +1,11 @@
 'use client'
-import { dummyStoreDashboardData } from "@/assets/assets"
 import Loading from "@/components/Loading"
 import { CircleDollarSignIcon, ShoppingBasketIcon, StarIcon, TagsIcon } from "lucide-react"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
+import toast from "react-hot-toast"
+import { getSellerDashboard, getSellerProducts } from "@/lib/api/seller"
 
 export default function Dashboard() {
 
@@ -27,9 +28,56 @@ export default function Dashboard() {
         { title: 'Total Ratings', value: dashboardData.ratings.length, icon: StarIcon },
     ]
 
+    const extractProductList = (response) => {
+        if (Array.isArray(response)) return response
+        // NestJS: { data: [], total, page, limit } — most common
+        // Also handles: { items: [] }, { books: [] }, { list: [] }, plain array
+        const candidates = [
+            response?.data,
+            response?.items,
+            response?.books,
+            response?.products,
+            response?.list,
+            response?.results,
+            response?.data?.items,
+            response?.data?.books,
+            response?.data?.list,
+        ]
+        for (const c of candidates) { if (Array.isArray(c)) return c }
+        return []
+    }
+
     const fetchDashboardData = async () => {
-        setDashboardData(dummyStoreDashboardData)
-        setLoading(false)
+        try {
+            let data = {}
+
+            try {
+                const response = await getSellerDashboard()
+                data = response?.data || response || {}
+            } catch {
+                // fallback: build minimal stats from product list
+            }
+
+            if (data.totalProducts == null) {
+                try {
+                    const products = await getSellerProducts()
+                    data.totalProducts = extractProductList(products).length
+                } catch {
+                    data.totalProducts = 0
+                }
+            }
+
+            setDashboardData({
+                totalProducts: data.totalProducts ?? 0,
+                totalEarnings: data.totalEarnings ?? data.earnings ?? data.revenue ?? 0,
+                totalOrders: data.totalOrders ?? data.orders ?? 0,
+                ratings: Array.isArray(data.ratings) ? data.ratings : [],
+            })
+        } catch (error) {
+            toast.error(error.message || "Failed to load dashboard")
+        } finally {
+            setLoading(false)
+        }
     }
 
     useEffect(() => {

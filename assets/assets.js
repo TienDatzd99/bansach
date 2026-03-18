@@ -255,12 +255,17 @@ export const addressDummyData = {
     userId: "user_1",
     name: "John Doe",
     email: "johndoe@example.com",
+    recipientName: "John Doe",
     street: "123 Main St",
     city: "New York",
     state: "NY",
+    district: "Manhattan",
+    ward: "Upper West Side",
     zip: "10001",
     country: "USA",
     phone: "1234567890",
+    isDefault: true,
+    addressType: "home",
     createdAt: 'Sat Jul 19 2025 14:51:25 GMT+0530 (India Standard Time)',
 }
 

@@ -1,8 +1,9 @@
 'use client'
-import { dummyAdminDashboardData } from "@/assets/assets"
 import Loading from "@/components/Loading"
 import OrdersAreaChart from "@/components/OrdersAreaChart"
-import { CircleDollarSignIcon, ShoppingBasketIcon, StoreIcon, TagsIcon } from "lucide-react"
+import { getAdminDashboard } from "@/lib/api/admin"
+import { CircleDollarSignIcon, ShoppingBasketIcon, TagsIcon } from "lucide-react"
+import { toast } from "react-hot-toast"
 import { useEffect, useState } from "react"
 
 export default function AdminDashboard() {
@@ -14,20 +15,53 @@ export default function AdminDashboard() {
         products: 0,
         revenue: 0,
         orders: 0,
-        stores: 0,
         allOrders: [],
     })
 
     const dashboardCardsData = [
         { title: 'Total Products', value: dashboardData.products, icon: ShoppingBasketIcon },
-        { title: 'Total Revenue', value: currency + dashboardData.revenue, icon: CircleDollarSignIcon },
+        { title: 'Total Revenue', value: `${currency}${Number(dashboardData.revenue || 0).toLocaleString()}`, icon: CircleDollarSignIcon },
         { title: 'Total Orders', value: dashboardData.orders, icon: TagsIcon },
-        { title: 'Total Stores', value: dashboardData.stores, icon: StoreIcon },
     ]
 
+    const toNumber = (value, fallback = 0) => {
+        const n = Number(value)
+        return Number.isFinite(n) ? n : fallback
+    }
+
+    const normalizeDashboardPayload = (payload = {}) => {
+        const source = payload?.data && !Array.isArray(payload.data) ? payload.data : payload
+        const allOrders = Array.isArray(source?.allOrders) ? source.allOrders : []
+
+        const products = toNumber(source?.totalProducts ?? source?.products, 0)
+
+        const revenue = toNumber(source?.totalRevenue ?? source?.revenue, 0)
+
+        const orders = toNumber(source?.totalOrders ?? source?.orders, 0)
+
+        return {
+            products,
+            revenue,
+            orders,
+            allOrders,
+        }
+    }
+
     const fetchDashboardData = async () => {
-        setDashboardData(dummyAdminDashboardData)
-        setLoading(false)
+        try {
+            const response = await getAdminDashboard()
+            setDashboardData(normalizeDashboardPayload(response))
+        } catch (error) {
+            toast.error(error?.message || "Failed to fetch admin dashboard")
+            setDashboardData({
+                products: 0,
+                revenue: 0,
+                orders: 0,
+                allOrders: [],
+            })
+        } finally {
+            setLoading(false)
+        }
     }
 
     useEffect(() => {
@@ -55,8 +89,7 @@ export default function AdminDashboard() {
                 }
             </div>
 
-            {/* Area Chart */}
-            <OrdersAreaChart allOrders={dashboardData.allOrders} />
+            {dashboardData.allOrders.length > 0 && <OrdersAreaChart allOrders={dashboardData.allOrders} />}
         </div>
     )
 }

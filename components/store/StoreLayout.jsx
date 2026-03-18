@@ -5,19 +5,48 @@ import Link from "next/link"
 import { ArrowRightIcon } from "lucide-react"
 import SellerNavbar from "./StoreNavbar"
 import SellerSidebar from "./StoreSidebar"
-import { dummyStoreData } from "@/assets/assets"
+import { getAuthSession } from "@/lib/auth/session"
+import { getMySellerRequestStatus } from "@/lib/api/seller"
+import { useRouter } from "next/navigation"
 
 const StoreLayout = ({ children }) => {
 
-
+    const router = useRouter()
     const [isSeller, setIsSeller] = useState(false)
     const [loading, setLoading] = useState(true)
     const [storeInfo, setStoreInfo] = useState(null)
 
     const fetchIsSeller = async () => {
-        setIsSeller(true)
-        setStoreInfo(dummyStoreData)
-        setLoading(false)
+        const session = getAuthSession()
+
+        if (!session?.accessToken) {
+            router.replace('/login')
+            setLoading(false)
+            return
+        }
+
+        try {
+            const response = await getMySellerRequestStatus()
+            const source = response?.data || response || {}
+            const status = (source?.status || "").toString().trim().toLowerCase()
+            const isApproved = ['approved', 'active', 'accepted', 'verified', 'enabled'].includes(status)
+
+            if (isApproved) {
+                setIsSeller(true)
+                const user = session?.user || {}
+                setStoreInfo({
+                    name: user.name || user.full_name || user.email || "My Store",
+                    logo: user.image || user.avatar || user.logo_url ||
+                        "https://images.unsplash.com/photo-1542206395-9feb3edaa68d?auto=format&fit=crop&w=200&q=80",
+                })
+            } else {
+                setIsSeller(false)
+            }
+        } catch {
+            setIsSeller(false)
+        } finally {
+            setLoading(false)
+        }
     }
 
     useEffect(() => {

@@ -5,14 +5,56 @@ import Link from "next/link"
 import { ArrowRightIcon } from "lucide-react"
 import AdminNavbar from "./AdminNavbar"
 import AdminSidebar from "./AdminSidebar"
+import { getAuthSession, isAdminSession, saveAuthSession } from "@/lib/auth/session"
+import { useRouter } from "next/navigation"
+import { getAuthMe } from "@/lib/api/auth"
 
 const AdminLayout = ({ children }) => {
 
+    const router = useRouter()
     const [isAdmin, setIsAdmin] = useState(false)
     const [loading, setLoading] = useState(true)
 
     const fetchIsAdmin = async () => {
-        setIsAdmin(true)
+        const session = getAuthSession()
+        const hasToken = Boolean(session?.accessToken)
+
+        if (!hasToken) {
+            router.replace('/login')
+            setIsAdmin(false)
+            setLoading(false)
+            return
+        }
+
+        if (isAdminSession(session)) {
+            setIsAdmin(true)
+            setLoading(false)
+            return
+        }
+
+        try {
+            const meResponse = await getAuthMe()
+            const me = meResponse?.data || meResponse || {}
+
+            const updatedSession = {
+                ...session,
+                user: {
+                    ...(session?.user || {}),
+                    ...me,
+                    roles: Array.isArray(me?.roles)
+                        ? me.roles
+                        : Array.isArray(session?.user?.roles)
+                            ? session.user.roles
+                            : [],
+                },
+            }
+
+            saveAuthSession(updatedSession)
+            setIsAdmin(isAdminSession(updatedSession))
+        } catch {
+            setIsAdmin(false)
+        }
+
         setLoading(false)
     }
 

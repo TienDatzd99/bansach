@@ -3,6 +3,7 @@ import { assets } from "@/assets/assets"
 import Image from "next/image"
 import { useState } from "react"
 import { toast } from "react-hot-toast"
+import { createSellerProduct } from "@/lib/api/seller"
 
 export default function StoreAddProduct() {
 
@@ -25,8 +26,26 @@ export default function StoreAddProduct() {
 
     const onSubmitHandler = async (e) => {
         e.preventDefault()
-        // Logic to add a product
-        
+        setLoading(true)
+        try {
+            const formData = new FormData()
+            formData.append("name", productInfo.name)
+            formData.append("description", productInfo.description)
+            formData.append("mrp", productInfo.mrp)
+            formData.append("price", productInfo.price)
+            formData.append("category", productInfo.category)
+            Object.values(images).forEach((img) => {
+                if (img) formData.append("images", img)
+            })
+
+            await createSellerProduct(formData)
+
+            setProductInfo({ name: "", description: "", mrp: 0, price: 0, category: "" })
+            setImages({ 1: null, 2: null, 3: null, 4: null })
+            return true
+        } finally {
+            setLoading(false)
+        }
     }
 
 
